@@ -94,6 +94,21 @@ defmodule Realtime.RateCounter do
   end
 
   @doc """
+  Updates the limit value for a running RateCounter.
+  Returns :ok if successful, or {:error, reason} if the RateCounter is not found or has no limit configured.
+  """
+  @spec update_limit(term(), non_neg_integer()) :: :ok | {:error, term()}
+  def update_limit(id, new_limit_value) do
+    case Registry.lookup(Realtime.Registry.Unique, {__MODULE__, :rate_counter, id}) do
+      [{pid, _}] ->
+        GenServer.call(pid, {:update_limit, new_limit_value})
+
+      [] ->
+        {:error, :not_found}
+    end
+  end
+
+  @doc """
   Starts a new RateCounter under a DynamicSupervisor
   """
 
@@ -249,6 +264,21 @@ defmodule Realtime.RateCounter do
       Process.cancel_timer(state.idle_shutdown_ref)
       idle_shutdown_ref = shutdown_after(state.idle_shutdown)
       {:noreply, %{state | idle_shutdown_ref: idle_shutdown_ref}}
+    end
+  end
+
+  @impl true
+  def handle_call({:update_limit, new_limit_value}, _from, state) do
+    case state.limit do
+      %{log: false} ->
+        {:reply, {:error, :no_limit_configured}, state}
+
+      limit ->
+        Logger.info("Updating limit for #{inspect(state.id)} from #{limit.value} to #{new_limit_value}")
+        new_limit = %{limit | value: new_limit_value, triggered: false}
+        new_state = %{state | limit: new_limit}
+        Cachex.put!(@cache, state.id, new_state)
+        {:reply, :ok, new_state}
     end
   end
 

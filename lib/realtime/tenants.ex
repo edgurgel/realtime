@@ -385,6 +385,57 @@ defmodule Realtime.Tenants do
     %RateCounter.Args{id: {:database, :connect, tenant_id}, opts: opts}
   end
 
+  @doc """
+  Updates the rate counter limits for a tenant when tenant limits have changed.
+  This function updates all relevant RateCounters that depend on tenant limit values.
+  """
+  @spec update_tenant_rate_counters(Tenant.t()) :: :ok
+  def update_tenant_rate_counters(%Tenant{} = tenant) do
+    Logger.info("Updating rate counter limits for tenant: #{tenant.external_id}")
+
+    # Update joins_per_second limit
+    case RateCounter.update_limit(joins_per_second_key(tenant), tenant.max_joins_per_second) do
+      :ok ->
+        Logger.debug("Updated joins_per_second limit to #{tenant.max_joins_per_second} for tenant #{tenant.external_id}")
+      {:error, :not_found} ->
+        Logger.debug("joins_per_second RateCounter not found for tenant #{tenant.external_id}")
+      {:error, reason} ->
+        Logger.warning("Failed to update joins_per_second limit for tenant #{tenant.external_id}: #{inspect(reason)}")
+    end
+
+    # Update events_per_second limit
+    case RateCounter.update_limit(events_per_second_key(tenant), tenant.max_events_per_second) do
+      :ok ->
+        Logger.debug("Updated events_per_second limit to #{tenant.max_events_per_second} for tenant #{tenant.external_id}")
+      {:error, :not_found} ->
+        Logger.debug("events_per_second RateCounter not found for tenant #{tenant.external_id}")
+      {:error, reason} ->
+        Logger.warning("Failed to update events_per_second limit for tenant #{tenant.external_id}: #{inspect(reason)}")
+    end
+
+    # Update db_events_per_second limit
+    case RateCounter.update_limit(db_events_per_second_key(tenant), tenant.max_events_per_second) do
+      :ok ->
+        Logger.debug("Updated db_events_per_second limit to #{tenant.max_events_per_second} for tenant #{tenant.external_id}")
+      {:error, :not_found} ->
+        Logger.debug("db_events_per_second RateCounter not found for tenant #{tenant.external_id}")
+      {:error, reason} ->
+        Logger.warning("Failed to update db_events_per_second limit for tenant #{tenant.external_id}: #{inspect(reason)}")
+    end
+
+    # Update presence_events_per_second limit
+    case RateCounter.update_limit(presence_events_per_second_key(tenant), tenant.max_presence_events_per_second) do
+      :ok ->
+        Logger.debug("Updated presence_events_per_second limit to #{tenant.max_presence_events_per_second} for tenant #{tenant.external_id}")
+      {:error, :not_found} ->
+        Logger.debug("presence_events_per_second RateCounter not found for tenant #{tenant.external_id}")
+      {:error, reason} ->
+        Logger.warning("Failed to update presence_events_per_second limit for tenant #{tenant.external_id}: #{inspect(reason)}")
+    end
+
+    :ok
+  end
+
   defp authorization_pool_size(%{extensions: [%{settings: settings} | _]}) do
     Database.pool_size_by_application_name("realtime_connect", settings)
   end

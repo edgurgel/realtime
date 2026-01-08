@@ -34,6 +34,12 @@ defmodule Realtime.Api do
                      is_map_key(changeset.changes, :jwt_jwks) or
                      is_map_key(changeset.changes, :suspend))
 
+  defguard requires_rate_counter_refresh(changeset)
+           when changeset.valid? == true and
+                  (is_map_key(changeset.changes, :max_events_per_second) or
+                     is_map_key(changeset.changes, :max_joins_per_second) or
+                     is_map_key(changeset.changes, :max_presence_events_per_second))
+
   @doc """
   Returns the list of tenants.
 
@@ -155,6 +161,7 @@ defmodule Realtime.Api do
         maybe_update_cache(tenant, changeset)
         maybe_trigger_disconnect(changeset)
         maybe_restart_db_connection(changeset)
+        maybe_update_rate_counters(tenant, changeset)
         Logger.debug("Tenant updated: #{inspect(tenant, pretty: true)}")
 
       {:error, error} ->
@@ -273,6 +280,13 @@ defmodule Realtime.Api do
   end
 
   defp maybe_restart_db_connection(_changeset), do: nil
+
+  defp maybe_update_rate_counters(updated_tenant, changeset)
+       when requires_rate_counter_refresh(changeset) do
+    Tenants.update_tenant_rate_counters(updated_tenant)
+  end
+
+  defp maybe_update_rate_counters(_tenant, _changeset), do: nil
 
   defp master_region? do
     region = Application.get_env(:realtime, :region)
