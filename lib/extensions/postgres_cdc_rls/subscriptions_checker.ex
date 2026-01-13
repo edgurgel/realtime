@@ -54,8 +54,10 @@ defmodule Extensions.PostgresCdcRls.SubscriptionsChecker do
       "subscribers_nodes_table" => subscribers_nodes_table
     } = args
 
+    %Realtime.Api.Tenant{} = tenant = Realtime.Tenants.Cache.get_tenant_by_external_id(id)
+
     realtime_subscription_checker_settings =
-      Database.from_settings(args, "realtime_subscription_checker")
+      Database.from_tenant(tenant, "realtime_subscription_checker")
 
     {:ok, conn} = Database.connect_db(realtime_subscription_checker_settings)
 

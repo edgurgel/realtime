@@ -61,8 +61,9 @@ defmodule Extensions.PostgresCdcRls.ReplicationPoller do
   end
 
   @impl true
-  def handle_continue({:connect, args}, state) do
-    realtime_rls_settings = Database.from_settings(args, "realtime_rls")
+  def handle_continue({:connect, _args}, state) do
+    %Realtime.Api.Tenant{} = tenant = Tenants.Cache.get_tenant_by_external_id(state.tenant_id)
+    realtime_rls_settings = Database.from_tenant(tenant, "realtime_rls")
     {:ok, conn} = Database.connect_db(realtime_rls_settings)
     state = Map.put(state, :conn, conn)
     {:noreply, state, {:continue, :prepare}}
